@@ -1,0 +1,97 @@
+from machine import Pin
+import machine
+import neopixel
+import utime
+import time
+import math
+
+ledstate = 0
+
+np = neopixel.NeoPixel(machine.Pin(21), 24)
+touch = machine.Pin(0, machine.Pin.IN)
+ldr = Pin(3, Pin.IN)  # Using DO pin as digital input
+
+np.fill((0, 0, 0))
+np.write()
+
+def calm_mode():
+    for j in range(1000):
+        r = int((math.sin(j * 0.02) + 1) * 127 * 0.3)
+        g = int((math.sin(j * 0.02 + 2) + 1) * 127 * 0.3)
+        b = int((math.sin(j * 0.02 + 4) + 1) * 127 * 0.3)
+        if touch.value():
+            continue
+        for i in range(24):
+            np[i] = (r, g, b)
+        if touch.value():
+            continue
+        np.write()
+
+        # If room becomes bright, return to main loop
+        if ldr.value() == 1:
+            return
+        
+        time.sleep(0.05)
+    
+def blooming_pulse():
+    for b in range(0, 195, 5):
+        np.fill((b, int(b * 0.5), int(b * 0.3)))
+        np.write()
+        time.sleep(0.01)
+        if touch.value():
+            continue 
+    for b in range(195, 0, -5):
+        np.fill((b, int(b * 0.5), int(b * 0.3)))
+        np.write()
+        time.sleep(0.01)
+        if touch.value():
+            continue 
+
+
+
+def night_show():
+    for j in range(1000):
+        # Smooth RGB wave transition
+        r = int((math.sin(j * 0.02) + 1) * 127)
+        g = int((math.sin(j * 0.02 + 2) + 1) * 127)
+        b = int((math.sin(j * 0.02 + 4) + 1) * 127)
+        if touch.value():
+            continue
+        for i in range(24):
+            np[i] = (r, g, b)
+        if touch.value():
+            continue
+        np.write()
+
+        
+        # Immediately check for light change
+        if ldr.value() == 0:  # If the room is dark, switch to calm mode
+            calm_mode()
+            return  # Exit night_show and return to the main loop
+
+        time.sleep(0.05)
+        
+
+while True:
+    sw_status = touch.value()
+
+    if sw_status == 1:
+        np.fill((0, 0, 0))
+        np.write()
+
+    if sw_status == 0:
+        light_detected = ldr.value()  # 1 = bright, 0 = dark
+        print("Light Detected:", light_detected)
+
+        if light_detected == 1:
+            night_show()  # Bright room
+            
+        if light_detected == 0:
+            calm_mode()  # Dark room
+
+        time.sleep(0.5)
+
+        # Immediately act if the touch sensor is activated
+        if touch.value():
+            continue
+CBtYWNoaW5lDQppbXBvcnQgbmVvcGl4ZWwNCmltcG9ydCB1dGltZQ0KaW1wb3J0IHRpbWUNCmltcG9ydCBtYXRoDQoNCmxlZHN0YXRlID0gMA0KDQpucCA9IG5lb3BpeGVsLk5lb1BpeGVsKG1hY2hpbmUuUGluKDIxKSwgMjQpDQp0b3VjaCA9IG1hY2hpbmUuUGluKDAsIG1hY2hpbmUuUGluLklOKQ0KbGRyID0gUGluKDMsIFBpbi5JTikgICMgVXNpbmcgRE8gcGluIGFzIGRpZ2l0YWwgaW5wdXQNCg0KbnAuZmlsbCgoMCwgMCwgMCkpDQpucC53cml0ZSgpDQoNCmRlZiBjYWxtX21vZGUoKToNCiAgICBmb3IgaiBpbiByYW5nZSgxMDAwKToNCiAgICAgICAgciA9IGludCgobWF0aC5zaW4oaiAqIDAuMDIpICsgMSkgKiAxMjcgKiAwLjMpDQogICAgICAgIGcgPSBpbnQoKG1hdGguc2luKGogKiAwLjAyICsgMikgKyAxKSAqIDEyNyAqIDAuMykNCiAgICAgICAgYiA9IGludCgobWF0aC5zaW4oaiAqIDAuMDIgKyA0KSArIDEpICogMTI3ICogMC4zKQ0KICAgICAgICBpZiB0b3VjaC52YWx1ZSgpOg0KICAgICAgICAgICAgY29udGludWUNCiAgICAgICAgZm9yIGkgaW4gcmFuZ2UoMjQpOg0KICAgICAgICAgICAgbnBbaV0gPSAociwgZywgYikNCiAgICAgICAgaWYgdG91Y2gudmFsdWUoKToNCiAgICAgICAgICAgIGNvbnRpbnVlDQogICAgICAgIG5wLndyaXRlKCkNCg0KICAgICAgICAjIElmIHJvb20gYmVjb21lcyBicmlnaHQsIHJldHVybiB0byBtYWluIGxvb3ANCiAgICAgICAgaWYgbGRyLnZhbHVlKCkgPT0gMToNCiAgICAgICAgICAgIHJldHVybg0KICAgICAgICANCiAgICAgICAgdGltZS5zbGVlcCgwLjA1KQ0KICAgIA0KZGVmIGJsb29taW5nX3B1bHNlKCk6DQogICAgZm9yIGIgaW4gcmFuZ2UoMCwgMTk1LCA1KToNCiAgICAgICAgbnAuZmlsbCgoYiwgaW50KGIgKiAwLjUpLCBpbnQoYiAqIDAuMykpKQ0KICAgICAgICBucC53cml0ZSgpDQogICAgICAgIHRpbWUuc2xlZXAoMC4wMSkNCiAgICAgICAgaWYgdG91Y2gudmFsdWUoKToNCiAgICAgICAgICAgIGNvbnRpbnVlIA0KICAgIGZvciBiIGluIHJhbmdlKDE5NSwgMCwgLTUpOg0KICAgICAgICBucC5maWxsKChiLCBpbnQoYiAqIDAuNSksIGludChiICogMC4zKSkpDQogICAgICAgIG5wLndyaXRlKCkNCiAgICAgICAgdGltZS5zbGVlcCgwLjAxKQ0KICAgICAgICBpZiB0b3VjaC52YWx1ZSgpOg0KICAgICAgICAgICAgY29udGludWUgDQoNCg0KDQpkZWYgbmlnaHRfc2hvdygpOg0KICAgIGZvciBqIGluIHJhbmdlKDEwMDApOg0KICAgICAgICAjIFNtb290aCBSR0Igd2F2ZSB0cmFuc2l0aW9uDQogICAgICAgIHIgPSBpbnQoKG1hdGguc2luKGogKiAwLjAyKSArIDEpICogMTI3KQ0KICAgICAgICBnID0gaW50KChtYXRoLnNpbihqICogMC4wMiArIDIpICsgMSkgKiAxMjcpDQogICAgICAgIGIgPSBpbnQoKG1hdGguc2luKGogKiAwLjAyICsgNCkgKyAxKSAqIDEyNykNCiAgICAgICAgaWYgdG91Y2gudmFsdWUoKToNCiAgICAgICAgICAgIGNvbnRpbnVlDQogICAgICAgIGZvciBpIGluIHJhbmdlKDI0KToNCiAgICAgICAgICAgIG5wW2ldID0gKHIsIGcsIGIpDQogICAgICAgIGlmIHRvdWNoLnZhbHVlKCk6DQogICAgICAgICAgICBjb250aW51ZQ0KICAgICAgICBucC53cml0ZSgpDQoNCiAgICAgICAgDQogICAgICAgICMgSW1tZWRpYXRlbHkgY2hlY2sgZm9yIGxpZ2h0IGNoYW5nZQ0KICAgICAgICBpZiBsZHIudmFsdWUoKSA9PSAwOiAgIyBJZiB0aGUgcm9vbSBpcyBkYXJrLCBzd2l0Y2ggdG8gY2FsbSBtb2RlDQogICAgICAgICAgICBjYWxtX21vZGUoKQ0KICAgICAgICAgICAgcmV0dXJuICAjIEV4aXQgbmlnaHRfc2hvdyBhbmQgcmV0dXJuIHRvIHRoZSBtYWluIGxvb3ANCg0KICAgICAgICB0aW1lLnNsZWVwKDAuMDUpDQogICAgICAgIA0KDQp3aGlsZSBUcnVlOg0KICAgIHN3X3N0YXR1cyA9IHRvdWNoLnZhbHVlKCkNCg0KICAgIGlmIHN3X3N0YXR1cyA9PSAxOg0KICAgICAgICBucC5maWxsKCgwLCAwLCAwKSkNCiAgICAgICAgbnAud3JpdGUoKQ0KDQogICAgaWYgc3dfc3RhdHVzID09IDA6DQogICAgICAgIGxpZ2h0X2RldGVjdGVkID0gbGRyLnZhbHVlKCkgICMgMSA9IGJyaWdodCwgMCA9IGRhcmsNCiAgICAgICAgcHJpbnQoIkxpZ2h0IERldGVjdGVkOiIsIGxpZ2h0X2RldGVjdGVkKQ0KDQogICAgICAgIGlmIGxpZ2h0X2RldGVjdGVkID09IDE6DQogICAgICAgICAgICBuaWdodF9zaG93KCkgICMgQnJpZ2h0IHJvb20NCiAgICAgICAgICAgIA0KICAgICAgICBpZiBsaWdodF9kZXRlY3RlZCA9PSAwOg0KICAgICAgICAgICAgY2FsbV9tb2RlKCkgICMgRGFyayByb29tDQoNCiAgICAgICAgdGltZS5zbGVlcCgwLjUpDQoNCiAgICAgICAgIyBJbW1lZGlhdGVseSBhY3QgaWYgdGhlIHRvdWNoIHNlbnNvciBpcyBhY3RpdmF0ZWQNCiAgICAgICAgaWYgdG91Y2gudmFsdWUoKToNCiAgICAgICAgICAgIGNvbnRpbnVlDQo=</code>
